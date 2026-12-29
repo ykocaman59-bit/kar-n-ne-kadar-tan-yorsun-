@@ -1,0 +1,1 @@
+# kar-n-ne-kadar-tan-yorsun-
