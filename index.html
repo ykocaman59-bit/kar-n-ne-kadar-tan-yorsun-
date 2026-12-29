@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karını Ne Kadar Tanıyorsun?</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f43f5e;
+      --team1: #38bdf8;
+      --team2: #facc15;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b, var(--bg));
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 16px; }
+    h1 { margin: 0; font-size: 1.7rem; text-align: center; }
+    .subtitle { text-align: center; color: var(--muted); font-size: 0.95rem; margin: 0; }
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .team-card {
+      background: var(--card);
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      transition: 0.2s;
+    }
+    .team-card.active.t1 { border-color: var(--team1); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .team-card.active.t2 { border-color: var(--team2); box-shadow: 0 0 0 2px rgba(250,204,21,0.2); }
+    .team-name { font-weight: 700; font-size: 1.05rem; margin-bottom: 6px; }
+    .score { font-size: 2rem; font-weight: 800; }
+    .question-box {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      min-height: 190px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+    .badge {
+      align-self: center;
+      background: rgba(244,63,94,0.18);
+      color: #fda4af;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .question { font-size: 1.35rem; line-height: 1.45; font-weight: 600; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .controls, .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #0f172a;
+      background: #e2e8f0;
+    }
+    button.primary { background: var(--accent); color: #fff; }
+    button.ok { background: var(--ok); color: #052e16; }
+    button.ghost { background: #334155; color: var(--text); }
+    .add-box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input {
+      flex: 1;
+      min-width: 220px;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div>
+      <h1>Karını Ne Kadar Tanıyorsun?</h1>
+      <p class="subtitle">2 takımlı rastgele soru oyunu • Eşleşen cevapta +1 puan</p>
+    </div>
+
+    <div class="scoreboard">
+      <div class="team-card t1 active" id="card1">
+        <div class="team-name" contenteditable="true" id="name1">Takım 1</div>
+        <div class="score" id="score1">0</div>
+      </div>
+      <div class="team-card t2" id="card2">
+        <div class="team-name" contenteditable="true" id="name2">Takım 2</div>
+        <div class="score" id="score2">0</div>
+      </div>
+    </div>
+
+    <div class="question-box">
+      <div class="badge" id="turnBadge">Sıra: Takım 1</div>
+      <div class="question" id="questionText">Başlamak için "Rastgele Soru Çek" butonuna bas.</div>
+      <div class="meta" id="remainingText"></div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" onclick="drawQuestion()">Rastgele Soru Çek</button>
+      <button class="ok" onclick="awardPoint()">Doğru Bildi (+1)</button>
+      <button class="ghost" onclick="nextTurn()">Sırayı Geç</button>
+    </div>
+
+    <div class="add-box">
+      <input id="newQuestionInput" type="text" placeholder="Kendi özel sorunu ekle (ör. En sevdiği film?)" />
+      <button class="ghost" onclick="addCustomQuestion()">Soru Ekle</button>
+      <button class="ghost" onclick="resetGame()">Sıfırla</button>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_QUESTIONS = [
+      "Sabah uyandığında ilk yaptığı şey nedir?",
+      "Kahve mi çay mı, nasıl içer?",
+      "Asla yemem dediği yemek nedir?",
+      "Telefonunda en çok vakit geçirdiği uygulama hangisi?",
+      "Evde en sevmediği ev işi nedir?",
+      "Tatlı mı tuzlu mu daha ağır basar?",
+      "Gece acıkınca ilk neye yönelir?",
+      "İlk tanıştığınızda en çok dikkatini çeken şey neydi?",
+      "Birlikte yaptığınız en komik an hangisi?",
+      "Tatil planında deniz/dinlenme mi yoksa gezme mi?",
+      "İkinizden hangisi daha çabuk sinirlenir?",
+      "İkinizden hangisi daha çabuk barışır?",
+      "Hediye alırken en çok neye dikkat eder?",
+      "Piyangodan büyük ikramiye çıksa ilk yapacağı şey ne olur?",
+      "Stresli bir günde onu en hızlı ne toparlar?",
+      "En sevdiği renk ve neden?",
+      "Korku filmi mi komedi mi daha çok sever?",
+      "Alışverişte en çok neye para harcar?",
+      "Çocukluk lakabı ya da en sevdiği çocukluk anısı nedir?",
+      "Hafta sonu sabahı kahvaltıda ne görmek ister?",
+      "Yolculukta cam kenarı mı koridor mu?",
+      "En sevmediği moda/giyim akımı nedir?",
+      "Unutamadığı ilk hediyesi neydi?",
+      "Bir adaya düşse yanına alacağı ilk şey ne olur?"
+    ];
+
+    const STORAGE_KEY = "karini_taniyor_v1";
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.pool)) return saved;
+      } catch {}
+      return {
+        scores: [0, 0],
+        turn: 0,
+        pool: [...DEFAULT_QUESTIONS],
+        used: [],
+        current: null
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function drawQuestion() {
+      if (state.pool.length === 0) {
+        if (state.used.length === 0) return;
+        state.pool = [...state.used];
+        state.used = [];
+      }
+      const idx = Math.floor(Math.random() * state.pool.length);
+      const [q] = state.pool.splice(idx, 1);
+      state.current = q;
+      state.used.push(q);
+      saveState();
+      render();
+    }
+
+    function awardPoint() {
+      state.scores[state.turn] += 1;
+      nextTurn();
+    }
+
+    function nextTurn() {
+      state.turn = state.turn === 0 ? 1 : 0;
+      saveState();
+      render();
+    }
+
+    function addCustomQuestion() {
+      const input = document.getElementById("newQuestionInput");
+      const val = input.value.trim();
+      if (!val) return;
+      state.pool.push(val);
+      input.value = "";
+      saveState();
+      render();
+    }
+
+    function resetGame() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      render();
+    }
+
+    function render() {
+      const n1 = document.getElementById("name1").textContent.trim() || "Takım 1";
+      const n2 = document.getElementById("name2").textContent.trim() || "Takım 2";
+      document.getElementById("score1").textContent = state.scores[0];
+      document.getElementById("score2").textContent = state.scores[1];
+      document.getElementById("card1").classList.toggle("active", state.turn === 0);
+      document.getElementById("card2").classList.toggle("active", state.turn === 1);
+      document.getElementById("turnBadge").textContent = `Sıra: ${state.turn === 0 ? n1 : n2}`;
+      document.getElementById("questionText").textContent =
+        state.current || 'Başlamak için "Rastgele Soru Çek" butonuna bas.';
+      document.getElementById("remainingText").textContent =
+        `Kalan soru: ${state.pool.length} • Sorulan: ${state.used.length}`;
+    }
+
+    render();
+  </script>
+</body>
+</html>
